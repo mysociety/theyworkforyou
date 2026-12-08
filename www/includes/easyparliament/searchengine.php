@@ -37,6 +37,7 @@ if (defined('XAPIANDB') and XAPIANDB != '') {
 class SEARCHENGINE {
     public $valid = false;
     public $error;
+    private $corrected;
 
     public function __construct($query, $lang = '') {
         if (!defined('XAPIANDB') || !XAPIANDB) {
