@@ -72,7 +72,7 @@ if ($f) {
 $PAGE->stripe_end();
 $PAGE->page_end();
 
-function person_history($p) {
+function person_history(int $person_id) {
     global $files, $dir, $DATA, $PAGE, $this_page, $link, $cats;
     $this_page = 'regmem_mp';
     $name = '';
@@ -82,7 +82,8 @@ function person_history($p) {
         $file = _load_file($_);
         $date = preg_replace("#$dir/regmem(.*?)\.xml#", '$1', $_);
         $data[$_] = [];
-        if ($member = match_register_members(file: $file, person_id: $p)[0] ?? null) {
+        // fetch this persons entry from a file
+        if ($member = match_register_members(file: $file, person_id: $person_id)[0] ?? null) {
             $earliest = $_;
             if (!$name) {
                 $name = $member['name'];
@@ -91,7 +92,7 @@ function person_history($p) {
                 print $link;
                 ?>
 <p>
-<?= sprintf(gettext("This page shows how %s's entry in the Register of Members' Interests has changed over time, starting at the most recent and working back to the earliest we have managed to parse."), "<a href=\"/mp/?p=$p\">$name</a>") ?></p>
+<?= sprintf(gettext("This page shows how %s's entry in the Register of Members' Interests has changed over time, starting at the most recent and working back to the earliest we have managed to parse."), "<a href=\"/mp/?p=$person_id\">$name</a>") ?></p>
 <p>
 <?= gettext("Please be aware that changes in typography/styling at the source might mean something is marked as changed (ie. removed and added) when it hasn't; sorry about that, but we do our best with the source material.") ?>
 </p>
@@ -99,8 +100,8 @@ function person_history($p) {
 <tr><th width="50%"><?= gettext("Removed") ?></th><th width="50%"><?= gettext("Added") ?></th></tr>
 <?php
             }
-            $name = $member['name'];
             $ddata = $member['contents'];
+            // Show empty entries as "Nothing".
             if ($ddata === '' || preg_match('/Nil\./', $ddata)) {
                 $nil[$_] = true;
             }
@@ -140,7 +141,7 @@ function person_history($p) {
             }
         }
         if ($oout) {
-            $out .= span_row("<h2>$pretty - <a href=\"./?d=$date_pre#$p\">View full entry</a></h2>", true) . $oout;
+            $out .= span_row("<h2>$pretty - <a href=\"./?d=$date_pre#$person_id\">View full entry</a></h2>", true) . $oout;
         }
     }
     $_ = $earliest;
@@ -229,7 +230,10 @@ function by_name_ref($a, $b) {
  * @return list<array{person_id: int, name: string, contents: string}>
  */
 function match_register_members(string $file, ?int $person_id = null): array {
+    // Use the supplied ID for one person's history or match any numeric ID in a full edition.
     $id = $person_id ?? '[0-9]+';
+    // Start at <regmem and read the person ID, name and contents of the register
+    // If the tag ends with />, the entry is empty. Otherwise, read everything up to </regmem>.
     $pattern = <<<REGEX
         ~<regmem \s+
             personid="uk\.org\.publicwhip/person/(?<person_id>{$id})" \s+
