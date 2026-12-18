@@ -82,10 +82,10 @@ function person_history($p) {
         $file = _load_file($_);
         $date = preg_replace("#$dir/regmem(.*?)\.xml#", '$1', $_);
         $data[$_] = [];
-        if (preg_match('#<regmem personid="uk.org.publicwhip/person/' . $p . '" (?:memberid="(.*?)" )?membername="(.*?)" date="(.*?)">(.*?)</regmem>#s', $file, $m)) {
+        if ($member = match_register_members(file: $file, person_id: $p)[0] ?? null) {
             $earliest = $_;
             if (!$name) {
-                $name = $m[2];
+                $name = $member['name'];
                 $DATA->set_page_metadata($this_page, 'heading', $name);
                 $PAGE->stripe_start();
                 print $link;
@@ -99,9 +99,9 @@ function person_history($p) {
 <tr><th width="50%"><?= gettext("Removed") ?></th><th width="50%"><?= gettext("Added") ?></th></tr>
 <?php
             }
-            $name = $m[2];
-            $ddata = $m[4];
-            if (preg_match('/Nil\./', $ddata)) {
+            $name = $member['name'];
+            $ddata = $member['contents'];
+            if ($ddata === '' || preg_match('/Nil\./', $ddata)) {
                 $nil[$_] = true;
             }
             preg_match_all('#<category type="(.*?)" name="(.*?)">(.*?)</category>#s', $ddata, $mm, PREG_SET_ORDER);
@@ -224,14 +224,38 @@ function by_name_ref($a, $b) {
     return 0;
 }
 
+/**
+ * Share one member pattern across the person history, edition views and member index.
+ * @return list<array{person_id: int, name: string, contents: string}>
+ */
+function match_register_members(string $file, ?int $person_id = null): array {
+    $id = $person_id ?? '[0-9]+';
+    $pattern = <<<REGEX
+        ~<regmem \s+
+            personid="uk\.org\.publicwhip/person/(?<person_id>{$id})" \s+
+            (?: memberid="[^"]*" \s+ )?
+            membername="(?<name>[^"]*)" \s+
+            date="[^"]*" \s*
+            (?:
+                />
+                | > (?<contents>.*?) </regmem>
+            )
+        ~sx
+        REGEX;
+    preg_match_all($pattern, $file, $matches, PREG_SET_ORDER);
+    return array_map(static fn(array $match): array => [
+        'person_id' => (int) $match['person_id'],
+        'name' => $match['name'],
+        'contents' => $match['contents'] ?? '',
+    ], $matches);
+}
+
 function parse_file($file, $date, $type, &$out) {
     global $cats, $names;
-    preg_match_all('#<regmem personid="uk.org.publicwhip/person/(.*?)" (?:memberid="(.*?)" )?membername="(.*?)" date="(.*?)">(.*?)</regmem>#s', $file, $mm, PREG_SET_ORDER);
-    foreach ($mm as $k => $m) {
-        $person_id = $m[1];
-        $name = $m[3];
-        $data = $m[5];
-        $names[$person_id] = $name;
+    foreach (match_register_members(file: $file) as $member) {
+        $person_id = $member['person_id'];
+        $data = $member['contents'];
+        $names[$person_id] = $member['name'];
         preg_match_all('#<category type="(.*?)" name="(.*?)">(.*?)</category>#s', $data, $mmm, PREG_SET_ORDER);
         foreach ($mmm as $k => $m) {
             $cat_type = $m[1];
@@ -260,11 +284,8 @@ function front_page() {
     global $files;
     foreach ($files as $_) {
         $file = _load_file($_);
-        preg_match_all('#<regmem personid="uk.org.publicwhip/person/(.*?)" (?:memberid="(.*?)" )?membername="(.*?)" date="(.*?)">(.*?)</regmem>#s', $file, $m, PREG_SET_ORDER);
-        foreach ($m as $k => $v) {
-            $person_id = $v[1];
-            $name = $v[3];
-            $names[$person_id] = $name;
+        foreach (match_register_members(file: $file) as $member) {
+            $names[$member['person_id']] = $member['name'];
         }
     }
     $c = 0;
