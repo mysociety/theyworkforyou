@@ -4,6 +4,7 @@ from django.utils.timezone import now
 import httpx
 import pandas as pd
 import rich
+import sys
 from pydantic import BaseModel
 from typer import Typer
 
@@ -84,11 +85,26 @@ app = Typer(
 )
 
 
+def get_df_from_parquet(url: str, object: str) -> pd.DataFrame:
+    try:
+        df = pd.read_parquet(url)
+    except Exception as e:
+        msg = f"[red]could not load {object} from {url} - {e}[/red]"
+        # print once for cron logs for the record
+        rich_print(msg)
+        # and once for error emails
+        rich_print(msg, file=sys.stderr)
+        sys.exit(1)
+
+    return df
+
+
 def load_policy_comparison_periods():
     """
     Load policy comparison periods from the parquet file
     """
-    df = pd.read_parquet(period_url)
+    df = get_df_from_parquet(period_url, "policy comparison")
+
     existing = PolicyComparisonPeriod.objects.all()
     slug_to_id = {period.slug: period.id for period in existing}
 
@@ -130,7 +146,8 @@ def load_organisations():
     Load the organizations from the parquet file
     This is effectively the parties in the people.json
     """
-    df = pd.read_parquet(org_url)
+    df = get_df_from_parquet(org_url, "organisations")
+
     existing = PolicyOrganization.objects.all()
     slug_to_id = {org.slug: org.id for org in existing}
 
@@ -174,10 +191,11 @@ def load_vote_distribution():
     AND the alignment of their party minus them to a policy.
     """
     chamber_id_to_slug = {
-        row["id"]: row["slug"] for _, row in pd.read_parquet(chambers_url).iterrows()
+        row["id"]: row["slug"]
+        for _, row in get_df_from_parquet(chambers_url, "chambers").iterrows()
     }
 
-    df = pd.read_parquet(distribution_url)
+    df = get_df_from_parquet(distribution_url, "distribution")
 
     starting_distribution_count = len(df)
 
@@ -367,7 +385,7 @@ def load_dev_divisions_votes():
     )
     policy_divisions = [x for x in policy_divisions if x not in existing_divisions]
 
-    df = pd.read_parquet(dev_divisions_url)
+    df = get_df_from_parquet(dev_divisions_url, "dev divisions")
     df = df[df["division_id"].isin(policy_divisions)]
 
     divisions: list[Division] = []
@@ -395,7 +413,7 @@ def load_dev_divisions_votes():
     rich_print(f"About to load [blue]{len(divisions)}[/blue] divisions")
     Division.objects.bulk_create(divisions)
 
-    df = pd.read_parquet(dev_votes_url)
+    df = get_df_from_parquet(dev_votes_url, "dev votes")
 
     df = df[df["division_id"].isin(policy_divisions)]
 
@@ -439,7 +457,7 @@ def load_voting_alignment_to_db():
     """
 
     rich_print("Loading voting alignment data")
-    df = pd.read_parquet(voting_alignment_url)
+    df = get_df_from_parquet(voting_alignment_url, "voting alignments")
 
     # limit to last year
     df = df[df["in_last_x_year"] == 1]
@@ -470,7 +488,7 @@ def process_annotations():
     Django's approach for handling unique_together doesn't work for mariaDB.
     Hence: ON DUPLICATE KEY UPDATE
     """
-    df = pd.read_parquet(annotations_url)
+    df = get_df_from_parquet(annotations_url, "voting annotations")
 
     # get the values of currently live annotations from the file
     to_update = [
