@@ -105,8 +105,8 @@ class SpwransView extends WransView {
             $reference = false;
             $inner = "BUG: Unknown mention type $row[type]";
             $date = format_date($row['date'], SHORTDATEFORMAT);
-            $url = $row['url'];
-            if (strpos($url, 'business/businessBulletin') !== false) {
+            $url = $row['url'] ?? '';
+            if (str_contains($url, 'business/businessBulletin')) {
                 $url = str_replace('www.scottish', 'archive.scottish', $url);
             }
             switch ($row["type"]) {
@@ -150,16 +150,15 @@ class SpwransView extends WransView {
                     break;
             }
             if ($reference) {
-                $references[] = "\n<li>$inner.";
+                $references[] = "\n<li>$inner.</li>";
             } else {
-                $result .= "\n<li class=\"link-to-hansard\">$description$inner</span>";
+                $result .= "\n<li class=\"link-to-hansard\">$description$inner</li>";
                 $last_date = $row["date"];
             }
         }
         foreach ($references as $reference_span) {
             $result .= $reference_span;
         }
-        $result .= '';
         return $result;
     }
 

@@ -1026,7 +1026,7 @@ $page =  [
     'spwransfront'  =>  [
         'menu'			=>  [
             'text'			=> 'Written Answers',
-            'title'			=> 'Written Answers and Statements',
+            'title'			=> 'Written Answers',
         ],
         'parent'		=> 'sp_home',
         'title'			=> 'Scottish Parliament Written answers',

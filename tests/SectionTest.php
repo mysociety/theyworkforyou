@@ -21,6 +21,23 @@ class SectionTest extends FetchPageTestCase {
         }
     }
 
+    public function testScottishWrittenAnswersFront(): void {
+        $page = $this->fetch_page(['type' => 'spwrans']);
+        $this->assertStringContainsString('MSPs can put questions to the Scottish Government', $page);
+    }
+
+    public function testScottishHoldingAnswerWithoutUrl(): void {
+        $view = new class extends MySociety\TheyWorkForYou\SectionView\SpwransView {
+            public function get_question_mentions_html($row_data) {
+                return parent::get_question_mentions_html($row_data);
+            }
+        };
+        $html = $view->get_question_mentions_html([
+            ['date' => '2014-01-01', 'type' => 5, 'url' => null],
+        ]);
+        $this->assertMatchesRegularExpression('#<li class="link-to-hansard">Given a holding answer on [^<]+</li>#', $html);
+    }
+
     public function testDebatesYear() {
         foreach ($this->types as $type) {
             $page = $this->fetch_page([ 'type' => $type, 'y' => '2014' ]);
