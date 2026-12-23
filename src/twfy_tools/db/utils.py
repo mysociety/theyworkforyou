@@ -40,7 +40,8 @@ def upload_person_info_values(
         group = list(group)
         for g in group:
             g.data_value = g.str_data_value()
-        rich.print(f"Uploading [blue]{len(group)}[/blue] values for {key}")
+        if not quiet:
+            rich.print(f"Uploading [blue]{len(group)}[/blue] values for {key}")
         value_lookup = {x.person_id: x for x in group}
         person_ids = [x.person_id for x in group]
 

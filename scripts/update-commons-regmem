@@ -1,0 +1,43 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PATH="$PATH:$HOME/.local/bin"
+
+[[ $# == 0 ]] || { echo "Usage: scripts/update-commons-regmem" >&2; exit 2; }
+trap 'echo "Commons register update failed at $BASH_COMMAND" >&2' ERR
+
+data_dir=$(php -r 'require "conf/general"; echo RAWDATA;')
+
+# Get a lock so if it takes longer than expected, other instances won't interfere.
+# Bash releases the lock on exit, even if a command fails.
+exec 9>"$data_dir/commons-regmem.lock"
+flock -n 9 || exit 0
+
+# check Commons API for updates
+action=$(scripts/regmem check-for-update)
+[[ "$action" == unchanged ]] && exit 0
+
+# Download register via parlparse script
+if [[ "$action" == download ]]; then
+    parlparse_dir=$(php -r 'require "conf/general"; echo dirname(PWMEMBERS);')
+    (cd "$parlparse_dir" && poetry run python -m pyscraper.regmem \
+        download-latest-register --chamber commons --quiet --force-refresh) >/dev/null
+elif [[ "$action" != publish ]]; then
+    echo "Unexpected register action: $action" >&2
+    exit 1
+fi
+
+# Only replace the completion marker after a successful upload.
+marker="$data_dir/commons-regmem-last-uploaded"
+scripts/regmem validate-commons > "$marker.tmp"
+scripts/personinfo upload-regmem --chamber house-of-commons --quiet
+mv "$marker.tmp" "$marker"
+
+# Clear cache
+php -r '
+    require "conf/general";
+    $cache = fsockopen(OPTION_TWFY_MEMCACHED_HOST, OPTION_TWFY_MEMCACHED_PORT, timeout: 2);
+    if ($cache) fwrite($cache, "flush_all\r\n");
+' || true
+
+echo "Updated Commons register in ${SECONDS}s."
