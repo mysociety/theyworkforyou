@@ -1,0 +1,3 @@
+#!/bin/bash
+
+exec poetry run python -m twfy_tools.utils.regmem "$@"

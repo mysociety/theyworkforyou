@@ -4,6 +4,9 @@
 PATH=/usr/local/bin:/usr/bin:/bin
 MAILTO=cron-twfy@mysociety.org
 
+# Poll for a new Commons register.
+* * * * * twfy ~/twfy/scripts/update-commons-regmem
+
 # daily update at night for MP data (regmem, data from Public Whip etc.)
 37 2 * * * twfy /data/vhost/www.theyworkforyou.com/theyworkforyou/scripts/dailyupdate
 
