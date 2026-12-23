@@ -59,12 +59,12 @@
 }
 
 .regional-header--scotland {
-    background-image: url('../img/scottish-parliament-mobile.jpg');
+    background-image: url('../img/scottish-parliament-mobile.webp');
     @media (min-width: $medium-screen) {
-        background-image: url('../img/scottish-parliament-tablet.jpg');
+        background-image: url('../img/scottish-parliament-tablet.webp');
     }
     @media (min-width: $large-screen) {
-        background-image: url('../img/scottish-parliament-desktop.jpg');
+        background-image: url('../img/scottish-parliament-desktop.webp');
     }
 }
 
