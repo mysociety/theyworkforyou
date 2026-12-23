@@ -24,6 +24,9 @@ class Hansard extends \HANSARDLIST {
             throw new \Exception('FRONT_END_SEARCH is not defined or is false.');
         }
 
+        global $SEARCHENGINE;
+        $SEARCHENGINE = new \SEARCHENGINE($searchstring);
+
         // throw exceptions rather than emit PAGE->error
         $args['exceptions'] = true;
         $list = new \HANSARDLIST();
